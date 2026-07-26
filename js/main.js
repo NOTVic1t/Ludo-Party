@@ -85,6 +85,7 @@ function attachPawnClickHandlers() {
 
 function handleRollClick() {
   if (!state.gameState || state.gameState.turnPhase !== 'ROLL') return;
+  state.gameState.turnPhase = 'BUSY';
   setRollEnabled(false);
   const value = rollDie();
   const cube = document.getElementById('dice-cube');

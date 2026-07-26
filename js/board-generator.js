@@ -15,18 +15,20 @@ const STAR_OFFSET = 8;
 
 const CX = 500;
 const CY = 500;
-const HUB_RADIUS = 62;
-const STRETCH_INNER_R = 86;
-const STRETCH_OUTER_R = 262;
-const RING_RADIUS = 300;
-const YARD_RADIUS = 305;
-const YARD_SIZE = 152;
+const HUB_RADIUS = 55;
+const STRETCH_INNER_R = 70;
+const STRETCH_OUTER_R = 205;
+const RING_RADIUS = 240;
+const YARD_RADIUS = 410;
+const YARD_SIZE = 132;
 
 // Superellipse ("squircle") exponent: 2 = circle, higher = closer to a true
 // square with rounded corners. This is what gives the board its classic
 // square-grid silhouette instead of a pinwheel, for any arm count N — only
 // this projection changes; every index/topology calc elsewhere is untouched.
-const SQUIRCLE_P = 4.2;
+// (Lowered from 4.2 -> 3.5: still clearly square-styled, but the gentler
+// diagonal bulge leaves headroom for yard/ring clearance below.)
+const SQUIRCLE_P = 3.5;
 
 function toXY(halfSize, angleDeg) {
   const rad = (angleDeg * Math.PI) / 180;
