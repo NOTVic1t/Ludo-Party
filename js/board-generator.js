@@ -64,7 +64,11 @@ export function generateBoard(playerCount) {
   const mainTrackLength = N * CELLS_PER_ARM;
   const totalPathLength = mainTrackLength + STRETCH_LEN;
   const anglePerCell = 360 / mainTrackLength;
-  const ringCellAngle = (i) => -90 + anglePerCell * i;
+  // Anchor so each arm's CENTER sits at -90 + k*(360/N) (top, then clockwise
+  // by an even N-way split) instead of anchoring ring-cell index 0 at -90.
+  // For N=4 that puts every home-stretch/yard exactly on N/E/S/W; for other
+  // N it's still an even clockwise-from-top split.
+  const ringCellAngle = (i) => -90 - 180 / N + anglePerCell * i;
 
   const ringCells = [];
   for (let i = 0; i < mainTrackLength; i++) {
