@@ -1,12 +1,26 @@
 // board-render.js
 // Consumes board-generator.js data and renders it as SVG. Owns pawn
 // positioning/animation on screen. No game-rule logic lives here.
+import { boundaryPoint } from './board-generator.js';
 
 const PALETTE = ['#3B82F6', '#FBBF24', '#10B981', '#EF4444', '#F97316', '#8B5CF6', '#06B6D4', '#EC4899'];
+const HOP_MS = 230;
+const CAPTURE_MS = 380;
 
 export function renderBoard(container, boardData, gameState) {
   container.innerHTML = buildBoardSVG(boardData);
   placeAllPawns(container, boardData, gameState);
+}
+
+function backdropPathD(halfSize) {
+  const samples = 140;
+  const pts = [];
+  for (let i = 0; i < samples; i++) {
+    const angle = (360 / samples) * i;
+    const p = boundaryPoint(halfSize, angle);
+    pts.push(`${p.x.toFixed(1)},${p.y.toFixed(1)}`);
+  }
+  return `M ${pts.join(' L ')} Z`;
 }
 
 function buildBoardSVG(boardData) {
@@ -15,8 +29,8 @@ function buildBoardSVG(boardData) {
   const ringCellR = Math.max(7, Math.min(15, cellArc * 0.34));
 
   let svg = `<svg viewBox="0 0 1000 1000" class="ludo-board" xmlns="http://www.w3.org/2000/svg">`;
-  svg += `<circle cx="${cx}" cy="${cy}" r="${ringRadius + ringCellR + 8}" class="board-backdrop"/>`;
-  svg += `<circle cx="${cx}" cy="${cy}" r="${ringRadius - ringCellR - 4}" class="board-inner-backdrop"/>`;
+  svg += `<path d="${backdropPathD(ringRadius + ringCellR + 14)}" class="board-backdrop"/>`;
+  svg += `<path d="${backdropPathD(ringRadius - ringCellR - 6)}" class="board-inner-backdrop"/>`;
 
   arms.forEach((arm, k) => {
     const entryCell = ringCells[arm.entryIndex];
@@ -26,8 +40,8 @@ function buildBoardSVG(boardData) {
   ringCells.forEach((cell) => {
     const isSafe = safeCells.has(cell.index);
     const color = PALETTE[cell.ownerArm];
-    svg += `<circle cx="${cell.x.toFixed(1)}" cy="${cell.y.toFixed(1)}" r="${ringCellR.toFixed(1)}" class="ring-cell${isSafe ? ' safe-cell' : ''}" style="--owner-color:${color}" data-cell-index="${cell.index}"/>`;
-    if (isSafe) svg += starMark(cell.x, cell.y, ringCellR * 1.05);
+    svg += `<rect x="${(cell.x - ringCellR).toFixed(1)}" y="${(cell.y - ringCellR).toFixed(1)}" width="${(ringCellR * 2).toFixed(1)}" height="${(ringCellR * 2).toFixed(1)}" rx="${(ringCellR * 0.3).toFixed(1)}" class="ring-cell${isSafe ? ' safe-cell' : ''}" style="--owner-color:${color}" data-cell-index="${cell.index}"/>`;
+    if (isSafe) svg += starMark(cell.x, cell.y, ringCellR * 1.15);
   });
 
   arms.forEach((arm, k) => {
@@ -40,11 +54,11 @@ function buildBoardSVG(boardData) {
   arms.forEach((arm, k) => {
     const color = PALETTE[k];
     arm.stretchCells.forEach((cell) => {
-      svg += `<rect x="${(cell.x - 13).toFixed(1)}" y="${(cell.y - 13).toFixed(1)}" width="26" height="26" rx="7" class="stretch-cell" fill="${color}"/>`;
+      svg += `<rect x="${(cell.x - 13).toFixed(1)}" y="${(cell.y - 13).toFixed(1)}" width="26" height="26" rx="6" class="stretch-cell" fill="${color}"/>`;
     });
   });
 
-  svg += `<circle cx="${cx}" cy="${cy}" r="${hubRadius}" class="hub-ring"/>`;
+  svg += `<path d="${backdropPathD(hubRadius)}" class="hub-ring"/>`;
   arms.forEach((arm, k) => {
     svg += `<circle cx="${arm.hubSlot.x.toFixed(1)}" cy="${arm.hubSlot.y.toFixed(1)}" r="11" class="hub-slot" fill="${PALETTE[k]}"/>`;
   });
@@ -53,8 +67,8 @@ function buildBoardSVG(boardData) {
     const color = PALETTE[k];
     const half = yardSize / 2;
     svg += `<g class="yard-group">
-      <rect x="${(arm.yardCenter.x - half).toFixed(1)}" y="${(arm.yardCenter.y - half).toFixed(1)}" width="${yardSize}" height="${yardSize}" rx="24" fill="${color}" class="yard-box"/>
-      <rect x="${(arm.yardCenter.x - half + 16).toFixed(1)}" y="${(arm.yardCenter.y - half + 16).toFixed(1)}" width="${yardSize - 32}" height="${yardSize - 32}" rx="16" class="yard-inner"/>
+      <rect x="${(arm.yardCenter.x - half).toFixed(1)}" y="${(arm.yardCenter.y - half).toFixed(1)}" width="${yardSize}" height="${yardSize}" rx="18" fill="${color}" class="yard-box"/>
+      <rect x="${(arm.yardCenter.x - half + 13).toFixed(1)}" y="${(arm.yardCenter.y - half + 13).toFixed(1)}" width="${yardSize - 26}" height="${yardSize - 26}" rx="12" class="yard-inner"/>
     </g>`;
   });
 
@@ -84,6 +98,10 @@ function pawnPosition(boardData, armIndex, pathStep, pawnSlotIdx) {
   return arm.hubSlot;
 }
 
+function setPawnTransform(g, pos) {
+  g.setAttribute('transform', `translate(${pos.x.toFixed(1)},${pos.y.toFixed(1)})`);
+}
+
 function placeAllPawns(container, boardData, gameState) {
   const svg = container.querySelector('svg');
   const svgNS = 'http://www.w3.org/2000/svg';
@@ -95,21 +113,87 @@ function placeAllPawns(container, boardData, gameState) {
       g.setAttribute('class', 'pawn-group');
       g.setAttribute('transform', `translate(${pos.x.toFixed(1)},${pos.y.toFixed(1)})`);
       g.innerHTML = `
-        <circle r="15" class="pawn-shadow" cy="3"/>
-        <circle r="15" class="pawn-body" fill="${player.color}"/>
-        <circle r="15" class="pawn-outline"/>
-        <circle r="5.5" class="pawn-highlight-dot"/>
+        <g class="pawn-hop">
+          <circle r="15" class="pawn-shadow" cy="3"/>
+          <circle r="15" class="pawn-body" fill="${player.color}"/>
+          <circle r="15" class="pawn-outline"/>
+          <circle r="5.5" class="pawn-highlight-dot"/>
+        </g>
       `;
       svg.appendChild(g);
     });
   });
 }
 
+// Builds the sequence of intermediate pathSteps to hop through, forward or
+// backward, including the yard <-> board edges (-1). Used for both normal
+// moves and the backward skip-penalty.
+function buildStepSequence(fromStep, toStep) {
+  const steps = [];
+  if (toStep === fromStep) return steps;
+  if (toStep > fromStep) {
+    const start = fromStep === -1 ? 0 : fromStep + 1;
+    for (let s = start; s <= toStep; s++) steps.push(s);
+  } else {
+    for (let s = fromStep - 1; s >= toStep; s--) steps.push(s);
+  }
+  return steps;
+}
+
+function retrigger(el, className) {
+  if (!el) return;
+  el.classList.remove(className);
+  // eslint-disable-next-line no-void
+  void el.getBoundingClientRect();
+  el.classList.add(className);
+}
+
+// Animates a pawn hopping cell-by-cell along its real board path (forward
+// for a normal move, backward for the skip-penalty) rather than sliding
+// straight from A to B — matches how a physical Ludo pawn is actually moved.
+export function animatePawnAlongPath(container, boardData, playerIndex, pawnIndex, armIndex, fromStep, toStep, { onDone } = {}) {
+  const g = container.querySelector(`[data-pawn="${playerIndex}-${pawnIndex}"]`);
+  if (!g) { if (onDone) onDone(); return; }
+  const hopInner = g.querySelector('.pawn-hop');
+  const steps = buildStepSequence(fromStep, toStep);
+
+  if (steps.length === 0) { if (onDone) onDone(); return; }
+
+  g.style.transitionDuration = `${HOP_MS}ms`;
+  let i = 0;
+  function hopNext() {
+    if (i >= steps.length) { if (onDone) onDone(); return; }
+    const pos = pawnPosition(boardData, armIndex, steps[i], pawnIndex);
+    setPawnTransform(g, pos);
+    retrigger(hopInner, 'hop-bounce');
+    i += 1;
+    setTimeout(hopNext, HOP_MS);
+  }
+  hopNext();
+}
+
+// Captured pawns are "sent home" instantly rather than walked back — a
+// quick pop/fade back to their yard slot, distinct from a normal hop.
+export function animatePawnCapture(container, boardData, playerIndex, pawnIndex, armIndex, { onDone } = {}) {
+  const g = container.querySelector(`[data-pawn="${playerIndex}-${pawnIndex}"]`);
+  if (!g) { if (onDone) onDone(); return; }
+  const hopInner = g.querySelector('.pawn-hop');
+  g.style.transitionDuration = `${CAPTURE_MS}ms`;
+  retrigger(hopInner, 'capture-poof');
+  const pos = pawnPosition(boardData, armIndex, -1, pawnIndex);
+  setPawnTransform(g, pos);
+  setTimeout(() => { if (onDone) onDone(); }, CAPTURE_MS);
+}
+
+// Instant reposition, no animation — kept for cases that don't want a hop
+// (e.g. a future "reset board" feature).
 export function updatePawnPosition(container, boardData, playerIndex, pawnIndex, armIndex, pathStep) {
   const g = container.querySelector(`[data-pawn="${playerIndex}-${pawnIndex}"]`);
   if (!g) return;
-  const pos = pawnPosition(boardData, armIndex, pathStep, pawnIndex);
-  g.setAttribute('transform', `translate(${pos.x.toFixed(1)},${pos.y.toFixed(1)})`);
+  const prevDuration = g.style.transitionDuration;
+  g.style.transitionDuration = '0ms';
+  setPawnTransform(g, pawnPosition(boardData, armIndex, pathStep, pawnIndex));
+  requestAnimationFrame(() => { g.style.transitionDuration = prevDuration; });
 }
 
 export function highlightMovablePawns(container, playerIndex, movablePawnIndices) {

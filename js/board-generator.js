@@ -15,19 +15,32 @@ const STAR_OFFSET = 8;
 
 const CX = 500;
 const CY = 500;
-const HUB_RADIUS = 65;
-const STRETCH_INNER_R = 92;
-const STRETCH_OUTER_R = 328;
-const RING_RADIUS = 365;
-const YARD_RADIUS = 438;
-const YARD_SIZE = 186;
+const HUB_RADIUS = 62;
+const STRETCH_INNER_R = 86;
+const STRETCH_OUTER_R = 262;
+const RING_RADIUS = 300;
+const YARD_RADIUS = 305;
+const YARD_SIZE = 152;
 
-function toXY(radius, angleDeg) {
+// Superellipse ("squircle") exponent: 2 = circle, higher = closer to a true
+// square with rounded corners. This is what gives the board its classic
+// square-grid silhouette instead of a pinwheel, for any arm count N — only
+// this projection changes; every index/topology calc elsewhere is untouched.
+const SQUIRCLE_P = 4.2;
+
+function toXY(halfSize, angleDeg) {
   const rad = (angleDeg * Math.PI) / 180;
-  return {
-    x: CX + radius * Math.cos(rad),
-    y: CY + radius * Math.sin(rad),
-  };
+  const c = Math.cos(rad);
+  const s = Math.sin(rad);
+  const denom = Math.pow(Math.abs(c), SQUIRCLE_P) + Math.pow(Math.abs(s), SQUIRCLE_P);
+  const r = halfSize / Math.pow(denom, 1 / SQUIRCLE_P);
+  return { x: CX + r * c, y: CY + r * s };
+}
+
+// Exposed so board-render.js can draw a backdrop that matches the exact
+// same silhouette cells are placed on (same formula, same exponent).
+export function boundaryPoint(halfSize, angleDeg) {
+  return toXY(halfSize, angleDeg);
 }
 
 function buildYardSlots(center) {

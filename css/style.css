@@ -165,43 +165,60 @@ input, select { font-family: inherit; }
 }
 .file-label { position: relative; overflow: hidden; text-align: center; }
 
-/* ---------- Game screen layout ---------- */
+/* ---------- Game screen layout ----------
+   Wide screens: the whole screen is exactly 100vh tall, board sizes itself
+   from available HEIGHT (not width) so it can never push content below the
+   fold, sidebar scrolls internally if its own content is tall. Narrow
+   screens (<=980px) drop this and fall back to normal page scrolling,
+   since there vertical space is the one thing that's not scarce. */
+#screen-game.active { display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
 #game-header {
+  flex: none;
   display: flex; align-items: center; justify-content: space-between;
-  padding: 16px 24px; max-width: 1360px; margin: 0 auto;
+  padding: 12px 22px; max-width: 1360px; margin: 0 auto; width: 100%;
 }
-.turn-banner { font-family: var(--font-display); font-size: 22px; }
+.turn-banner { font-family: var(--font-display); font-size: 20px; }
 .game-body {
-  max-width: 1360px; margin: 0 auto; padding: 0 20px 40px;
-  display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 24px; align-items: start;
+  flex: 1; min-height: 0;
+  max-width: 1360px; margin: 0 auto; padding: 0 20px 16px; width: 100%;
+  display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 18px; align-items: stretch;
 }
 @media (max-width: 980px) {
-  .game-body { grid-template-columns: 1fr; }
+  #screen-game.active { height: auto; overflow: visible; display: block; }
+  .game-body { grid-template-columns: 1fr; height: auto; padding-bottom: 30px; }
+  .board-wrapper { height: auto !important; width: 100%; }
+  .game-sidebar { height: auto !important; overflow: visible; }
+  .player-panel { max-height: none !important; }
 }
 
 .board-wrapper {
   background: radial-gradient(circle at 50% 42%, var(--felt-light), var(--felt) 72%);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
-  padding: 18px;
+  padding: 16px;
   box-shadow: var(--shadow-lift), inset 0 0 60px rgba(0,0,0,.35);
   aspect-ratio: 1 / 1;
+  height: 100%;
+  max-width: 100%;
+  min-height: 0;
+  margin: 0 auto;
+  box-sizing: border-box;
 }
 .ludo-board { width: 100%; height: 100%; display: block; }
 
-.game-sidebar { display: flex; flex-direction: column; gap: 16px; position: sticky; top: 20px; }
+.game-sidebar { height: 100%; min-height: 0; display: flex; flex-direction: column; gap: 12px; overflow-y: auto; }
 .dice-panel, .player-panel, .status-panel {
   background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius-md);
-  padding: 18px; box-shadow: var(--shadow-lift);
+  padding: 16px; box-shadow: var(--shadow-lift);
 }
-.dice-panel { display: flex; flex-direction: column; align-items: center; gap: 16px; }
+.dice-panel { flex: none; display: flex; flex-direction: column; align-items: center; gap: 14px; }
 .btn-roll { width: 100%; }
 .key-hint { font-size: 11px; opacity: .6; font-weight: 700; }
 
-.player-panel { display: flex; flex-direction: column; gap: 8px; padding: 12px; }
+.player-panel { flex: none; max-height: 190px; overflow-y: auto; display: flex; flex-direction: column; gap: 7px; padding: 12px; }
 .player-chip {
-  display: flex; align-items: center; gap: 9px; padding: 9px 12px; border-radius: var(--radius-sm);
-  border: 1px solid transparent; background: var(--panel-2); opacity: .6; transition: all .15s ease;
+  display: flex; align-items: center; gap: 9px; padding: 8px 12px; border-radius: var(--radius-sm);
+  border: 1px solid transparent; background: var(--panel-2); opacity: .6; transition: all .15s ease; flex: none;
 }
 .player-chip.active { opacity: 1; border-color: var(--accent); background: rgba(242,183,5,.08); }
 .player-chip.finished { opacity: .45; }
@@ -209,10 +226,10 @@ input, select { font-family: inherit; }
 .chip-name { font-weight: 700; font-size: 14px; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chip-rank { font-size: 12px; font-weight: 800; color: var(--accent); }
 
-.status-panel { padding: 14px; max-height: 260px; display: flex; flex-direction: column; }
-.status-panel-label { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--text-faint); font-weight: 800; margin-bottom: 8px; }
-.status-log { overflow-y: auto; display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--text-dim); }
-.status-line { padding: 7px 10px; background: var(--panel-2); border-radius: 8px; line-height: 1.35; }
+.status-panel { padding: 13px; flex: 1 1 auto; min-height: 70px; display: flex; flex-direction: column; }
+.status-panel-label { flex: none; font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--text-faint); font-weight: 800; margin-bottom: 8px; }
+.status-log { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--text-dim); }
+.status-line { flex: none; padding: 7px 10px; background: var(--panel-2); border-radius: 8px; line-height: 1.35; }
 .status-line:first-child { color: var(--text); background: rgba(242,183,5,.08); border: 1px solid rgba(242,183,5,.25); }
 
 /* ---------- 3D dice cube ---------- */
@@ -267,6 +284,20 @@ input, select { font-family: inherit; }
 .pawn-group.pawn-movable { cursor: pointer; }
 .pawn-group.pawn-movable .pawn-outline { stroke: var(--accent-2); animation: pawn-pulse 0.9s ease-in-out infinite; }
 @keyframes pawn-pulse { 0%,100% { stroke-width: 2.5; stroke-opacity: .75; } 50% { stroke-width: 5; stroke-opacity: 1; } }
+
+.pawn-hop { transform-box: fill-box; transform-origin: center; }
+.pawn-hop.hop-bounce { animation: hop-bounce-kf 0.24s cubic-bezier(.33,0,.2,1); }
+@keyframes hop-bounce-kf {
+  0%   { transform: translateY(0) scale(1); }
+  40%  { transform: translateY(-13px) scale(1.06, .94); }
+  100% { transform: translateY(0) scale(1); }
+}
+.pawn-hop.capture-poof { animation: capture-poof-kf 0.38s ease-out; }
+@keyframes capture-poof-kf {
+  0%   { transform: scale(1); opacity: 1; }
+  35%  { transform: scale(.35); opacity: .25; }
+  100% { transform: scale(1); opacity: 1; }
+}
 
 /* ---------- Modals ---------- */
 .modal-overlay {

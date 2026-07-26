@@ -2,7 +2,7 @@
 // Orchestrates screens, wires DOM events, and drives the turn state machine.
 // Game-rule logic lives in movement.js/game-state.js; this file just calls it.
 import { generateBoard } from './board-generator.js';
-import { renderBoard, updatePawnPosition, highlightMovablePawns, clearPawnHighlights } from './board-render.js';
+import { renderBoard, animatePawnAlongPath, animatePawnCapture, highlightMovablePawns, clearPawnHighlights } from './board-render.js';
 import { createGameState, currentPlayer, advanceToNextPlayer, markPlayerFinished, getColorPalette } from './game-state.js';
 import { computeMovablePawns, executeMove, isPawnFinished, applySkipPenalty } from './movement.js';
 import { rollDie, animateDiceTo, resetDiceVisual } from './dice.js';
@@ -63,8 +63,7 @@ function startGame() {
 
   renderBoard(boardWrapper(), state.boardData, state.gameState);
   attachPawnClickHandlers();
-  renderPlayerPanel();
-  updateTurnBanner();
+  refreshTurnUI();
   resetDiceVisual(document.getElementById('dice-cube'));
   clearStatusLog();
   setStatus(`Giliran ${currentPlayer(state.gameState).name}. Klik dadu atau tekan Space buat roll.`);
@@ -130,46 +129,62 @@ function resolveMoveFor(player, pawnIndex, value, settings) {
   const playerIndex = state.gameState.currentPlayerIndex;
   const result = executeMove(state.gameState, playerIndex, pawnIndex, value, state.boardData);
 
-  updatePawnPosition(boardWrapper(), state.boardData, playerIndex, pawnIndex, player.armIndex, player.pawns[pawnIndex].pathStep);
-  result.captured.forEach((cap) => {
-    const capPlayer = state.gameState.players[cap.playerIndex];
-    updatePawnPosition(boardWrapper(), state.boardData, cap.playerIndex, cap.pawnIndex, capPlayer.armIndex, -1);
+  animatePawnAlongPath(boardWrapper(), state.boardData, playerIndex, pawnIndex, player.armIndex, result.fromStep, result.toStep, {
+    onDone: () => afterMoveAnimated(player, pawnIndex, value, settings, result),
   });
+}
 
-  let statusMsg = `${player.name} jalanin pawn ${pawnIndex + 1} (+${value}).`;
-  if (result.captured.length > 0) {
-    const names = result.captured.map((c) => state.gameState.players[c.playerIndex].name).join(', ');
-    statusMsg += ` Capture: ${names}!`;
-  }
-  if (result.finished) statusMsg += ' Pawn sampai home!';
-  setStatus(statusMsg);
+// Runs once the pawn has visibly hopped to its destination: any captured
+// pawns pop back to their yards next, then status/challenge/turn-advance —
+// keeps the board never "jumping" while game state races ahead of it.
+function afterMoveAnimated(player, pawnIndex, value, settings, result) {
+  const playerIndex = state.gameState.currentPlayerIndex;
 
-  let finishedNow = false;
-  if (result.finished && player.pawns.every((p) => isPawnFinished(p, state.boardData))) {
-    markPlayerFinished(state.gameState, playerIndex);
-    finishedNow = true;
-    setStatus(`${player.name} FINISH di posisi ke-${player.finishRank}!`);
-  }
+  const captureAnims = result.captured.map((cap) => new Promise((resolve) => {
+    const capPlayer = state.gameState.players[cap.playerIndex];
+    animatePawnCapture(boardWrapper(), state.boardData, cap.playerIndex, cap.pawnIndex, capPlayer.armIndex, { onDone: resolve });
+  }));
 
-  renderPlayerPanel();
+  const proceed = () => {
+    let statusMsg = `${player.name} jalanin pawn ${pawnIndex + 1} (+${value}).`;
+    if (result.captured.length > 0) {
+      const names = result.captured.map((c) => state.gameState.players[c.playerIndex].name).join(', ');
+      statusMsg += ` Capture: ${names}!`;
+    }
+    if (result.finished) statusMsg += ' Pawn sampai home!';
+    setStatus(statusMsg);
 
-  let eventType = null;
-  if (result.captured.length > 0) eventType = 'capture';
-  else if (result.reachedSafeZone) eventType = 'safeZone';
+    if (result.finished && player.pawns.every((p) => isPawnFinished(p, state.boardData))) {
+      markPlayerFinished(state.gameState, playerIndex);
+      setStatus(`${player.name} FINISH di posisi ke-${player.finishRank}!`);
+    }
 
-  const rollSixTrigger = value === 6 && shouldTrigger('rollSix', settings);
-  const randomTrigger = shouldTrigger('random', settings);
-  const willChallenge = (eventType && shouldTrigger(eventType, settings)) || rollSixTrigger || randomTrigger;
+    renderPlayerPanel();
 
-  if (state.gameState.gameOver) {
-    setTimeout(showGameOver, willChallenge ? 300 : 800);
-    return;
-  }
+    let eventType = null;
+    if (result.captured.length > 0) eventType = 'capture';
+    else if (result.reachedSafeZone) eventType = 'safeZone';
 
-  if (willChallenge) {
-    openChallengeModal({ player, pawnIndex, settings });
+    const rollSixTrigger = value === 6 && shouldTrigger('rollSix', settings);
+    const randomTrigger = shouldTrigger('random', settings);
+    const willChallenge = (eventType && shouldTrigger(eventType, settings)) || rollSixTrigger || randomTrigger;
+
+    if (state.gameState.gameOver) {
+      setTimeout(showGameOver, willChallenge ? 300 : 700);
+      return;
+    }
+
+    if (willChallenge) {
+      openChallengeModal({ player, pawnIndex, settings });
+    } else {
+      finalizeTurnStep(value);
+    }
+  };
+
+  if (captureAnims.length > 0) {
+    Promise.all(captureAnims).then(proceed);
   } else {
-    finalizeTurnStep(value, finishedNow);
+    proceed();
   }
 }
 
@@ -183,7 +198,7 @@ function finalizeTurnStep(value) {
     state.gameState.consecutiveSixes += 1;
     state.gameState.turnPhase = 'ROLL';
     setRollEnabled(true);
-    updateTurnBanner();
+    refreshTurnUI();
     return;
   }
 
@@ -194,7 +209,7 @@ function finalizeTurnStep(value) {
   state.gameState.consecutiveSixes = 0;
   advanceToNextPlayer(state.gameState);
   state.gameState.turnPhase = 'ROLL';
-  updateTurnBanner();
+  refreshTurnUI();
   setRollEnabled(true);
 }
 
@@ -241,10 +256,15 @@ function closeChallengeModal(wasSkipped, player, pawnIndex, settings) {
   modal.innerHTML = '';
 
   if (wasSkipped) {
+    const fromStep = player.pawns[pawnIndex].pathStep;
     applySkipPenalty(player, pawnIndex, settings.skipPenaltySteps);
-    updatePawnPosition(boardWrapper(), state.boardData, state.gameState.currentPlayerIndex, pawnIndex, player.armIndex, player.pawns[pawnIndex].pathStep);
+    const toStep = player.pawns[pawnIndex].pathStep;
     setStatus(`${player.name} skip challenge, pawn mundur ${settings.skipPenaltySteps} langkah.`);
     renderPlayerPanel();
+    animatePawnAlongPath(boardWrapper(), state.boardData, state.gameState.currentPlayerIndex, pawnIndex, player.armIndex, fromStep, toStep, {
+      onDone: () => finalizeTurnStep(state.gameState.diceValue),
+    });
+    return;
   }
 
   finalizeTurnStep(state.gameState.diceValue);
@@ -269,6 +289,14 @@ function updateTurnBanner() {
   const banner = document.getElementById('turn-banner');
   banner.textContent = `Giliran: ${player.name}`;
   banner.style.color = player.color;
+}
+
+// Banner (header text) and the sidebar player list both depend on
+// currentPlayerIndex — always update them together so the sidebar can never
+// lag a turn behind the real active player.
+function refreshTurnUI() {
+  updateTurnBanner();
+  renderPlayerPanel();
 }
 
 function setRollEnabled(enabled) {
