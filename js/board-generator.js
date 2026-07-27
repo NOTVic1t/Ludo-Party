@@ -15,34 +15,32 @@ const STAR_OFFSET = 8;
 
 const CX = 500;
 const CY = 500;
-const HUB_RADIUS = 55;
-const STRETCH_INNER_R = 70;
-const STRETCH_OUTER_R = 205;
-const RING_RADIUS = 240;
-const YARD_RADIUS = 410;
-const YARD_SIZE = 132;
+const HUB_RADIUS = 45;
+const STRETCH_INNER_R = 55;
+const STRETCH_OUTER_R = 158;
+const RING_RADIUS = 195;
+const YARD_RADIUS = 338;
+const YARD_SIZE = 143;
 
-// Superellipse ("squircle") exponent: 2 = circle, higher = closer to a true
-// square with rounded corners. This is what gives the board its classic
-// square-grid silhouette instead of a pinwheel, for any arm count N — only
-// this projection changes; every index/topology calc elsewhere is untouched.
-// (Lowered from 4.2 -> 3.5: still clearly square-styled, but the gentler
-// diagonal bulge leaves headroom for yard/ring clearance below.)
-const SQUIRCLE_P = 3.5;
-
-function toXY(halfSize, angleDeg) {
+// True regular N-gon projection (apothem -> boundary point at angleDeg),
+// not an approximation: r(theta) = apothem / cos(theta measured from the
+// nearest edge-centre). This is the exact polar equation of a straight
+// line at perpendicular distance `apothem` from the origin, so consecutive
+// edge-centres are joined by genuinely straight, sharp-cornered edges —
+// a real square when N=4 (corner reach = apothem / cos(45deg)).
+function toXY(apothem, angleDeg, N) {
+  const edgeWidth = 360 / N;
+  let rel = ((angleDeg % edgeWidth) + edgeWidth) % edgeWidth;
+  if (rel > edgeWidth / 2) rel -= edgeWidth;
+  const r = apothem / Math.cos((rel * Math.PI) / 180);
   const rad = (angleDeg * Math.PI) / 180;
-  const c = Math.cos(rad);
-  const s = Math.sin(rad);
-  const denom = Math.pow(Math.abs(c), SQUIRCLE_P) + Math.pow(Math.abs(s), SQUIRCLE_P);
-  const r = halfSize / Math.pow(denom, 1 / SQUIRCLE_P);
-  return { x: CX + r * c, y: CY + r * s };
+  return { x: CX + r * Math.cos(rad), y: CY + r * Math.sin(rad) };
 }
 
 // Exposed so board-render.js can draw a backdrop that matches the exact
-// same silhouette cells are placed on (same formula, same exponent).
-export function boundaryPoint(halfSize, angleDeg) {
-  return toXY(halfSize, angleDeg);
+// same silhouette cells are placed on (same formula, needs N too now).
+export function boundaryPoint(halfSize, angleDeg, N) {
+  return toXY(halfSize, angleDeg, N);
 }
 
 function buildYardSlots(center) {
@@ -72,7 +70,7 @@ export function generateBoard(playerCount) {
 
   const ringCells = [];
   for (let i = 0; i < mainTrackLength; i++) {
-    const { x, y } = toXY(RING_RADIUS, ringCellAngle(i));
+    const { x, y } = toXY(RING_RADIUS, ringCellAngle(i), N);
     ringCells.push({ index: i, x, y, ownerArm: Math.floor(i / CELLS_PER_ARM) });
   }
 
@@ -91,13 +89,13 @@ export function generateBoard(playerCount) {
     for (let j = 0; j < STRETCH_LEN; j++) {
       const t = j / (STRETCH_LEN - 1);
       const r = STRETCH_OUTER_R + (STRETCH_INNER_R - STRETCH_OUTER_R) * t;
-      const { x, y } = toXY(r, centerAngle);
+      const { x, y } = toXY(r, centerAngle, N);
       stretchCells.push({ index: j, x, y });
     }
 
-    const yardCenter = toXY(YARD_RADIUS, centerAngle);
+    const yardCenter = toXY(YARD_RADIUS, centerAngle, N);
     const yardSlots = buildYardSlots(yardCenter);
-    const hubSlot = toXY(HUB_RADIUS * 0.55, centerAngle);
+    const hubSlot = toXY(HUB_RADIUS * 0.55, centerAngle, N);
 
     arms.push({ armIndex: k, entryIndex, centerAngle, stretchCells, yardCenter, yardSlots, hubSlot });
   }

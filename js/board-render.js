@@ -12,25 +12,25 @@ export function renderBoard(container, boardData, gameState) {
   placeAllPawns(container, boardData, gameState);
 }
 
-function backdropPathD(halfSize) {
-  const samples = 140;
+function backdropPathD(halfSize, N) {
+  const samples = 160;
   const pts = [];
   for (let i = 0; i < samples; i++) {
     const angle = (360 / samples) * i;
-    const p = boundaryPoint(halfSize, angle);
+    const p = boundaryPoint(halfSize, angle, N);
     pts.push(`${p.x.toFixed(1)},${p.y.toFixed(1)}`);
   }
   return `M ${pts.join(' L ')} Z`;
 }
 
 function buildBoardSVG(boardData) {
-  const { ringCells, arms, safeCells, cx, cy, hubRadius, ringRadius, yardSize, mainTrackLength } = boardData;
+  const { N, ringCells, arms, safeCells, cx, cy, hubRadius, ringRadius, yardSize, mainTrackLength } = boardData;
   const cellArc = (2 * Math.PI * ringRadius) / mainTrackLength;
   const ringCellR = Math.max(7, Math.min(15, cellArc * 0.34));
 
   let svg = `<svg viewBox="0 0 1000 1000" class="ludo-board" xmlns="http://www.w3.org/2000/svg">`;
-  svg += `<path d="${backdropPathD(ringRadius + ringCellR + 14)}" class="board-backdrop"/>`;
-  svg += `<path d="${backdropPathD(ringRadius - ringCellR - 6)}" class="board-inner-backdrop"/>`;
+  svg += `<path d="${backdropPathD(ringRadius + ringCellR + 14, N)}" class="board-backdrop"/>`;
+  svg += `<path d="${backdropPathD(ringRadius - ringCellR - 6, N)}" class="board-inner-backdrop"/>`;
 
   arms.forEach((arm, k) => {
     const entryCell = ringCells[arm.entryIndex];
@@ -58,7 +58,7 @@ function buildBoardSVG(boardData) {
     });
   });
 
-  svg += `<path d="${backdropPathD(hubRadius)}" class="hub-ring"/>`;
+  svg += `<path d="${backdropPathD(hubRadius, N)}" class="hub-ring"/>`;
   arms.forEach((arm, k) => {
     svg += `<circle cx="${arm.hubSlot.x.toFixed(1)}" cy="${arm.hubSlot.y.toFixed(1)}" r="11" class="hub-slot" fill="${PALETTE[k]}"/>`;
   });
