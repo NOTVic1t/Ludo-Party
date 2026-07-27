@@ -23,10 +23,23 @@ function backdropPathD(halfSize, N) {
   return `M ${pts.join(' L ')} Z`;
 }
 
+// Cell "radius" (half-width of the square tile) sized from the REAL
+// distance between adjacent ring cells, not a circumference estimate —
+// fills most of the available gap for big, clearly-separated tiles while
+// guaranteeing no overlap, at any N.
+function measureRingCellRadius(ringCells) {
+  let minDist = Infinity;
+  for (let i = 0; i < ringCells.length; i++) {
+    const a = ringCells[i];
+    const b = ringCells[(i + 1) % ringCells.length];
+    minDist = Math.min(minDist, Math.hypot(a.x - b.x, a.y - b.y));
+  }
+  return Math.min(20, minDist * 0.4);
+}
+
 function buildBoardSVG(boardData) {
   const { N, ringCells, arms, safeCells, cx, cy, hubRadius, ringRadius, yardSize, mainTrackLength } = boardData;
-  const cellArc = (2 * Math.PI * ringRadius) / mainTrackLength;
-  const ringCellR = Math.max(7, Math.min(15, cellArc * 0.34));
+  const ringCellR = measureRingCellRadius(ringCells);
 
   let svg = `<svg viewBox="0 0 1000 1000" class="ludo-board" xmlns="http://www.w3.org/2000/svg">`;
   svg += `<path d="${backdropPathD(ringRadius + ringCellR + 14, N)}" class="board-backdrop"/>`;

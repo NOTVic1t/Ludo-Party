@@ -18,7 +18,7 @@ const CY = 500;
 const HUB_RADIUS = 45;
 const STRETCH_INNER_R = 55;
 const STRETCH_OUTER_R = 158;
-const RING_RADIUS = 195;
+const RING_RADIUS = 215;
 const YARD_RADIUS = 338;
 const YARD_SIZE = 143;
 
