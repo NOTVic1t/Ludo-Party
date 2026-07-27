@@ -263,8 +263,8 @@ input, select { font-family: inherit; }
 .board-backdrop { fill: rgba(255,255,255,.02); stroke: var(--border); stroke-width: 1.5; }
 .board-inner-backdrop { fill: rgba(0,0,0,.15); }
 .guide-line { stroke-width: 1; stroke-dasharray: 2 6; opacity: .25; }
-.ring-cell { fill: rgba(255,255,255,.05); stroke: var(--owner-color, #555); stroke-width: 1.5; stroke-opacity: .55; transition: fill .15s ease; }
-.ring-cell.safe-cell { fill: rgba(255,255,255,.09); }
+.ring-cell { fill: rgba(255,255,255,.11); stroke: var(--owner-color, #555); stroke-width: 2; stroke-opacity: .8; transition: fill .15s ease; }
+.ring-cell.safe-cell { fill: rgba(255,255,255,.16); }
 .star-mark { fill: var(--accent-2); opacity: .85; pointer-events: none; }
 .entry-arrow { opacity: .9; }
 .stretch-cell { opacity: .92; stroke: rgba(0,0,0,.25); stroke-width: 1; }
